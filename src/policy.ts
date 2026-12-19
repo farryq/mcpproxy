@@ -4,6 +4,8 @@ export interface ProxyPolicy {
   blockPatterns?: string[];
   enableDefaultGuardrails?: boolean;
   hideDeniedTools?: boolean;
+  rateLimitPerMinute?: number;
+  redactResponses?: boolean;
 }
 
 export interface PolicyDecision {

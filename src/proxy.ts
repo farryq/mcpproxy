@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Readable, Writable } from "node:stream";
 import type { AuditEntry } from "./audit.js";
 import { evaluateToolCall, type ProxyPolicy } from "./policy.js";
+import { redactValue } from "./redact.js";
 
 export interface ProxyOptions {
   command: string;
@@ -73,6 +74,7 @@ export function startMcpProxy(options: ProxyOptions): RunningProxy {
 
   const entries: AuditEntry[] = [];
   const pending = new Map<string, PendingRpc>();
+  const toolCallTimestamps = new Map<string, number[]>();
 
   const emitAudit = (entry: AuditEntry) => {
     entries.push(entry);
@@ -113,6 +115,43 @@ export function startMcpProxy(options: ProxyOptions): RunningProxy {
     if (method === "tools/call") {
       const params = msg.params ?? {};
       const toolName = String(params.name ?? "unknown");
+
+      // Sliding-window per-tool rate limit check
+      if (policy.rateLimitPerMinute && policy.rateLimitPerMinute > 0) {
+        const now = Date.now();
+        const windowStart = now - 60_000;
+        const recent = (toolCallTimestamps.get(toolName) ?? []).filter((ts) => ts > windowStart);
+        if (recent.length >= policy.rateLimitPerMinute) {
+          const reason = `Rate limit exceeded for "${toolName}" (${policy.rateLimitPerMinute} calls/min).`;
+          const errorResp = {
+            jsonrpc: "2.0",
+            id: msg.id ?? null,
+            error: {
+              code: -32029,
+              message: `[mcpproxy rate-limit MP-RATE-LIMIT] ${reason}`,
+              data: { rule: "MP-RATE-LIMIT", toolName, limitPerMinute: policy.rateLimitPerMinute },
+            },
+          };
+          const outLine = JSON.stringify(errorResp);
+          clientOut.write(outLine + "\n");
+          emitAudit({
+            timestamp: new Date().toISOString(),
+            id: msg.id ?? null,
+            method,
+            toolName,
+            status: "blocked",
+            latencyMs: 0,
+            requestBytes: reqBytes,
+            responseBytes: Buffer.byteLength(outLine, "utf8"),
+            rule: "MP-RATE-LIMIT",
+            reason,
+          });
+          return;
+        }
+        recent.push(now);
+        toolCallTimestamps.set(toolName, recent);
+      }
+
       const decision = evaluateToolCall(toolName, params.arguments, policy);
       if (!decision.allowed) {
         const errorResp = {
@@ -190,6 +229,16 @@ export function startMcpProxy(options: ProxyOptions): RunningProxy {
           line = JSON.stringify(msg);
         }
 
+        let redactedSecrets = 0;
+        if (policy.redactResponses && req.method === "tools/call" && msg.result) {
+          const red = redactValue(msg.result);
+          if (red.redactedCount > 0) {
+            msg.result = red.value as Record<string, unknown>;
+            redactedSecrets = red.redactedCount;
+            line = JSON.stringify(msg);
+          }
+        }
+
         const latencyMs = Math.max(0, Date.now() - req.startedAt);
         emitAudit({
           timestamp: new Date().toISOString(),
@@ -200,6 +249,7 @@ export function startMcpProxy(options: ProxyOptions): RunningProxy {
           latencyMs,
           requestBytes: req.requestBytes,
           responseBytes: Buffer.byteLength(line, "utf8"),
+          ...(redactedSecrets > 0 ? { redactedSecrets } : {}),
           ...(msg.error ? { reason: msg.error.message } : {}),
         });
       }

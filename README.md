@@ -9,11 +9,11 @@ Zero-dependency local **MCP stdio transparent proxy, JSON-RPC observability reco
 ## Quick Start
 
 ```bash
-# Wrap any stdio MCP server with JSONL audit logging + built-in firewall guardrails
-npx @farryq/mcpproxy --record mcp-audit.jsonl --hide-denied --deny-tool delete_file -- npx -y @modelcontextprotocol/server-filesystem .
+# Wrap any stdio MCP server with JSONL audit logging, rate limits, secret redaction & guardrails
+npx @farryq/mcpproxy --record mcp-audit.jsonl --rate-limit 30 --redact-response --hide-denied --deny-tool delete_file -- npx -y @modelcontextprotocol/server-filesystem .
 
-# Inspect recorded JSONL audit logs (P50/P95 latency, tool breakdown, blocked attempts)
-npx @farryq/mcpproxy inspect mcp-audit.jsonl
+# Inspect recorded JSONL audit logs or generate a dark-mode HTML dashboard
+npx @farryq/mcpproxy inspect mcp-audit.jsonl --html mcp-audit.html
 
 # Run live self-contained demo (spawns an inline stdio MCP server & tests live blocking)
 npx @farryq/mcpproxy --demo

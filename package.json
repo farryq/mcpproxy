@@ -1,6 +1,6 @@
 {
   "name": "@farryq/mcpproxy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-dependency local MCP stdio transparent proxy, JSON-RPC observability recorder & security firewall — log every tools/call with latency, block destructive arguments & hide denied tools in real time.",
   "type": "module",
   "license": "MIT",

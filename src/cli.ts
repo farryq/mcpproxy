@@ -1,5 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
 import { PassThrough } from "node:stream";
 import { loadAuditLog, renderAuditSummary, summarizeAuditLog } from "./audit.js";
+import { renderAuditHtml } from "./html.js";
 import type { ProxyPolicy } from "./policy.js";
 import { startMcpProxy } from "./proxy.js";
 
@@ -84,11 +87,11 @@ async function runDemo(): Promise<void> {
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   if (args.length === 0 || args.includes("-h") || args.includes("--help")) {
-    console.log(`mcpproxy v0.1.0 — Local MCP stdio transparent proxy, observability recorder & security firewall
+    console.log(`mcpproxy v0.2.0 — Local MCP stdio transparent proxy, observability recorder & security firewall
 
 Usage:
   mcpproxy [options] -- <mcp-server-cmd> [server-args...]
-  mcpproxy inspect <audit.jsonl> [--json]
+  mcpproxy inspect <audit.jsonl> [--json] [--html <report.html>]
   mcpproxy --demo
 
 Proxy Options:
@@ -96,6 +99,8 @@ Proxy Options:
   --deny-tool <names>       Comma-separated tool names to block (repeatable)
   --allow-tool <names>      Comma-separated tool allowlist (repeatable)
   --block-pattern <regex>   Block tools/call whose arguments match regex (repeatable)
+  --rate-limit <N>          Max calls per minute per tool (returns JSON-RPC -32029)
+  --redact-response         Redact leaked API keys, tokens & emails in upstream tool responses
   --hide-denied             Strip denied/non-allowlisted tools from tools/list responses
   --no-default-guardrails   Disable built-in rm -rf / .env / IMDS / DROP TABLE guardrails`);
     return;
@@ -115,7 +120,13 @@ Proxy Options:
     }
     const entries = loadAuditLog(file);
     const summary = summarizeAuditLog(entries);
-    if (args.includes("--json")) {
+    const htmlPath = argVal(args, "--html");
+    if (htmlPath) {
+      const dest = path.resolve(htmlPath);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, renderAuditHtml(summary), "utf8");
+      console.log(`Wrote HTML audit report to ${htmlPath}`);
+    } else if (args.includes("--json")) {
       console.log(JSON.stringify(summary, null, 2));
     } else {
       console.log(renderAuditSummary(summary));
@@ -134,12 +145,15 @@ Proxy Options:
   const serverCmd = args[sepIdx + 1];
   const serverArgs = args.slice(sepIdx + 2);
 
+  const rateLimitRaw = argVal(proxyArgs, "--rate-limit");
   const policy: ProxyPolicy = {
     denyTools: collectFlagValues(proxyArgs, "--deny-tool"),
     allowTools: collectFlagValues(proxyArgs, "--allow-tool"),
     blockPatterns: collectFlagValues(proxyArgs, "--block-pattern"),
     hideDeniedTools: proxyArgs.includes("--hide-denied"),
     enableDefaultGuardrails: !proxyArgs.includes("--no-default-guardrails"),
+    rateLimitPerMinute: rateLimitRaw && Number.isFinite(Number(rateLimitRaw)) ? Number(rateLimitRaw) : undefined,
+    redactResponses: proxyArgs.includes("--redact-response"),
   };
 
   const proxy = startMcpProxy({

@@ -11,6 +11,7 @@ export interface AuditEntry {
   responseBytes: number;
   rule?: string;
   reason?: string;
+  redactedSecrets?: number;
 }
 
 export interface AuditSummary {
@@ -18,6 +19,7 @@ export interface AuditSummary {
   toolCalls: number;
   blockedCalls: number;
   errorCalls: number;
+  totalRedactedSecrets: number;
   p50LatencyMs: number;
   p95LatencyMs: number;
   maxLatencyMs: number;
@@ -48,9 +50,11 @@ export function summarizeAuditLog(entries: AuditEntry[]): AuditSummary {
   let toolCalls = 0;
   let blockedCalls = 0;
   let errorCalls = 0;
+  let totalRedactedSecrets = 0;
   const blockedEntries: AuditEntry[] = [];
 
   for (const e of entries) {
+    totalRedactedSecrets += e.redactedSecrets ?? 0;
     if (e.status === "blocked") {
       blockedCalls++;
       blockedEntries.push(e);
@@ -81,6 +85,7 @@ export function summarizeAuditLog(entries: AuditEntry[]): AuditSummary {
     toolCalls,
     blockedCalls,
     errorCalls,
+    totalRedactedSecrets,
     p50LatencyMs: percentile(latencies, 50),
     p95LatencyMs: percentile(latencies, 95),
     maxLatencyMs: latencies.length > 0 ? latencies[latencies.length - 1] : 0,
@@ -91,7 +96,7 @@ export function summarizeAuditLog(entries: AuditEntry[]): AuditSummary {
 
 export function renderAuditSummary(summary: AuditSummary): string {
   const lines = [
-    `mcpproxy inspect — ${summary.totalRequests} RPC(s) | ${summary.toolCalls} tool call(s) | ${summary.blockedCalls} blocked | ${summary.errorCalls} error(s)`,
+    `mcpproxy inspect — ${summary.totalRequests} RPC(s) | ${summary.toolCalls} tool call(s) | ${summary.blockedCalls} blocked | ${summary.totalRedactedSecrets} secret(s) redacted | ${summary.errorCalls} error(s)`,
     `  Latency: P50=${summary.p50LatencyMs}ms · P95=${summary.p95LatencyMs}ms · Max=${summary.maxLatencyMs}ms`,
   ];
 
