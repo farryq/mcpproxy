@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { PassThrough } from "node:stream";
-import { loadAuditLog, renderAuditSummary, summarizeAuditLog } from "./audit.js";
+import { loadAuditLog, renderAuditMarkdown, renderAuditSummary, summarizeAuditLog } from "./audit.js";
 import { renderAuditHtml } from "./html.js";
 import type { ProxyPolicy } from "./policy.js";
 import { startMcpProxy } from "./proxy.js";
@@ -22,7 +22,7 @@ function argVal(args: string[], flag: string): string | undefined {
   return i >= 0 ? args[i + 1] : undefined;
 }
 
-async function runDemo(): Promise<void> {
+async function runDemo(isMarkdown = false): Promise<void> {
   const mockServerScript = `
     const rl = require("node:readline").createInterface({ input: process.stdin });
     rl.on("line", (line) => {
@@ -81,18 +81,19 @@ async function runDemo(): Promise<void> {
   }
 
   await proxy.close();
-  console.log(renderAuditSummary(summarizeAuditLog(proxy.getEntries())));
+  const summary = summarizeAuditLog(proxy.getEntries());
+  console.log(isMarkdown ? renderAuditMarkdown(summary) : renderAuditSummary(summary));
 }
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   if (args.length === 0 || args.includes("-h") || args.includes("--help")) {
-    console.log(`mcpproxy v0.2.0 — Local MCP stdio transparent proxy, observability recorder & security firewall
+    console.log(`mcpproxy v0.3.0 — Local MCP stdio transparent proxy, observability recorder & security firewall
 
 Usage:
   mcpproxy [options] -- <mcp-server-cmd> [server-args...]
-  mcpproxy inspect <audit.jsonl> [--json] [--html <report.html>]
-  mcpproxy --demo
+  mcpproxy inspect <audit.jsonl> [--markdown] [--json] [--html <report.html>]
+  mcpproxy --demo [--markdown]
 
 Proxy Options:
   --record <file.jsonl>     Append structured JSONL audit logs (latency, tool, status, bytes)
@@ -107,7 +108,7 @@ Proxy Options:
   }
 
   if (args.includes("--demo")) {
-    await runDemo();
+    await runDemo(args.includes("--markdown"));
     return;
   }
 
@@ -128,6 +129,8 @@ Proxy Options:
       console.log(`Wrote HTML audit report to ${htmlPath}`);
     } else if (args.includes("--json")) {
       console.log(JSON.stringify(summary, null, 2));
+    } else if (args.includes("--markdown")) {
+      console.log(renderAuditMarkdown(summary));
     } else {
       console.log(renderAuditSummary(summary));
     }

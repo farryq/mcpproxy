@@ -116,3 +116,24 @@ export function renderAuditSummary(summary: AuditSummary): string {
 
   return lines.join("\n");
 }
+
+export function renderAuditMarkdown(summary: AuditSummary): string {
+  const lines = [
+    `### 🧱 mcpproxy Security & Latency Report`,
+    "",
+    `| Metric | Value |`,
+    `| :--- | ---: |`,
+    `| **Total RPCs** | ${summary.totalRequests} |`,
+    `| **Tool Calls** | ${summary.toolCalls} |`,
+    `| **Blocked** | ${summary.blockedCalls} |`,
+    `| **Secrets Redacted** | ${summary.totalRedactedSecrets} |`,
+    `| **Latency P50 / P95 / Max** | ${summary.p50LatencyMs} / ${summary.p95LatencyMs} / ${summary.maxLatencyMs}ms |`,
+  ];
+  if (summary.toolBreakdown.length > 0) {
+    lines.push("", "| Tool | Calls | Blocked | Avg Latency |", "| :--- | ---: | ---: | ---: |");
+    for (const t of summary.toolBreakdown) {
+      lines.push(`| \`${t.toolName}\` | ${t.calls} | ${t.blocked} | ${t.avgLatencyMs}ms |`);
+    }
+  }
+  return lines.join("\n");
+}
