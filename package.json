@@ -1,0 +1,53 @@
+{
+  "name": "@farryq/mcpproxy",
+  "version": "0.1.0",
+  "description": "Zero-dependency local MCP stdio transparent proxy, JSON-RPC observability recorder & security firewall — log every tools/call with latency, block destructive arguments & hide denied tools in real time.",
+  "type": "module",
+  "license": "MIT",
+  "author": "farryq",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/farryq/mcpproxy.git"
+  },
+  "homepage": "https://github.com/farryq/mcpproxy#readme",
+  "bugs": {
+    "url": "https://github.com/farryq/mcpproxy/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "proxy",
+    "firewall",
+    "security",
+    "observability",
+    "json-rpc",
+    "ai-agents",
+    "claude-code",
+    "cli"
+  ],
+  "bin": {
+    "mcpproxy": "dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run typecheck && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.4"
+  }
+}
