@@ -1,0 +1,26 @@
+name: "mcpproxy Audit Log Inspector"
+description: "Inspect MCP stdio proxy JSONL audit logs and post security & latency summaries to GitHub Actions."
+author: "farryq"
+branding:
+  icon: "lock"
+  color: "red"
+inputs:
+  log-file:
+    description: "Path to mcpproxy JSONL audit log"
+    required: true
+  markdown-summary:
+    description: "Append Markdown security & latency summary to GITHUB_STEP_SUMMARY"
+    required: false
+    default: "true"
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+    - shell: bash
+      run: |
+        if [ "${{ inputs.markdown-summary }}" = "true" ]; then
+          npx -y @farryq/mcpproxy@0.4.0 inspect "${{ inputs.log-file }}" --markdown >> "$GITHUB_STEP_SUMMARY"
+        fi
+        npx -y @farryq/mcpproxy@0.4.0 inspect "${{ inputs.log-file }}"

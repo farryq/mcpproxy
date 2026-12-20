@@ -53,6 +53,15 @@ Wrap an existing MCP server entry by prepending `npx -y @farryq/mcpproxy ... --`
 | `--deny-tool` / `--allow-tool` | Explicit tool denylist or strict allowlist (+ `--hide-denied` to scrub `tools/list`) |
 | `--block-pattern` | Custom case-insensitive regex rules against serialized tool arguments |
 
+## GitHub Actions
+
+```yaml
+- uses: farryq/mcpproxy@v0.4.0
+  with:
+    log-file: mcp-audit.jsonl
+    markdown-summary: "true"
+```
+
 ## License
 
 MIT © farryq
